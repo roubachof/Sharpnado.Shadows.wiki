@@ -280,7 +280,7 @@ protected override void OnElementChanged(ElementChangedEventArgs<Shadows> e)
 
     if (e.NewElement == null)
     {
-        _shadowsController?.DestroyShadows();
+        _shadowsController?.Dispose();
         _shadowsController = null;
 
         _shadowsLayer.Dispose();
@@ -365,7 +365,7 @@ protected override void Dispose(bool disposing)
 
     if (disposing)
     {
-        _shadowsController?.DestroyShadows();
+        _shadowsController?.Dispose();
         _shadowsController = null;
     }
 }
