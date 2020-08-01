@@ -14,6 +14,11 @@ Here is a basic pseudo-code of how you could reuse `Shades` in your own `Foo` co
 class FooView
 {
     IEnumerable<Shade> Shades;
+
+    void HandleShadesBindingContext()
+    {
+         Inherit from FooView BindingContext;
+    }
 }
 
 
@@ -65,8 +70,7 @@ But let's dig a little bit deeper.
 
 ## Xamarin.Forms Shades
 
-If you look at `Shadows` implementation, you can see that all the smart code is located in the `Shade` class, not in the `Shadows` one.
-Shadows is really just in fact a simple container of Shades with a `CornerRadius` property:
+If you look at `Shadows` implementation, you will realize that it is really just in fact a simple container of Shades with a `CornerRadius` property. The only dull thing to take care of is the `BindingContext` inheritance:
 
 ```csharp
 public class Shadows : ContentView
@@ -101,10 +105,75 @@ public class Shadows : ContentView
         get => (IEnumerable<Shade>)GetValue(ShadesProperty);
         set => SetValue(ShadesProperty, value);
     }
+
+    protected override void OnBindingContextChanged()
+    {
+        base.OnBindingContextChanged();
+
+        foreach (var shade in Shades)
+        {
+            SetInheritedBindingContext(shade, BindingContext);
+        }
+    }
+
+    private static void ShadesPropertyChanged(BindableObject bindable, object oldvalue, object newvalue)
+    {
+        var shadows = (Shadows)bindable;
+
+        if (oldvalue != null)
+        {
+            if (oldvalue is INotifyCollectionChanged oldCollection)
+            {
+                oldCollection.CollectionChanged -= shadows.OnShadeCollectionChanged;
+            }
+
+            foreach (var shade in (IEnumerable<Shade>)oldvalue)
+            {
+                shade.Parent = null;
+                shade.BindingContext = null;
+            }
+        }
+
+        foreach (var shade in (IEnumerable<Shade>)newvalue)
+        {
+            shade.Parent = shadows;
+            SetInheritedBindingContext(shade, shadows.BindingContext);
+        }
+
+        if (newvalue is INotifyCollectionChanged newCollection)
+        {
+            newCollection.CollectionChanged += shadows.OnShadeCollectionChanged;
+        }
+    }
+
+    private void OnShadeCollectionChanged(object sender, NotifyCollectionChangedEventArgs e)
+    {
+        switch (e.Action)
+        {
+            case NotifyCollectionChangedAction.Add:
+                foreach (Shade newShade in e.NewItems)
+                {
+                    newShade.Parent = this;
+                    SetInheritedBindingContext(newShade, BindingContext);
+                }
+
+                break;
+
+            case NotifyCollectionChangedAction.Reset:
+            case NotifyCollectionChangedAction.Remove:
+                foreach (Shade oldShade in e.OldItems ?? new Shade[0])
+                {
+                    oldShade.Parent = null;
+                    oldShade.BindingContext = null;
+                }
+
+                break;
+        }
+    }
 }
 ```
 
-So integrating Shades in your XF component would be really easy.
+The good news is that you can just copy-paste the `BindingContext` management code it should work as is.
 
 ## Platform renderers
 
